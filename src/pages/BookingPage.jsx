@@ -68,7 +68,7 @@ const translations = {
     },
     purpose: {
       title: "Purpose of Visit & Meals", label: "I am visiting for",
-      seva: "Temple Seva", seva_desc: "Volunteer service at the temple (¥2,000 / person / night suggested donation)",
+      seva: "Temple Seva — Resident Temple Pujaris Only", seva_desc: "For pujaris who reside at the temple only. (¥2,000 / person / night suggested donation)",
       darshan: "Pilgrimage / Darshan", darshan_desc: "Visit for blessings and worship (¥7,000 / person / night suggested donation)",
       retreat: "Spiritual Retreat", retreat_desc: "Long-stay for spiritual practice (¥7,000 / person / night suggested donation)",
       prasadam_label: "Will all guests accept daily temple Prasadam (meals)?",
@@ -124,7 +124,7 @@ const translations = {
     },
     purpose: {
       title: "訪問の目的と食事", label: "訪問の目的",
-      seva: "寺院セーヴァ", seva_desc: "寺院でのボランティア奉仕 (推奨ご寄付 ¥2,000 / 1名 / 1泊)",
+      seva: "寺院セーヴァ（寺院常駐の僧侶のみ）", seva_desc: "寺院に居住する僧侶のみ対象です。(推奨ご寄付 ¥2,000 / 1名 / 1泊)",
       darshan: "巡礼 / ダルシャン", darshan_desc: "祈りと礼拝のための訪問 (最低推奨ご寄付 ¥7,000 / 1名 / 1泊)",
       retreat: "精神的リトリート", retreat_desc: "精神修行のための長期滞在 (最低推奨ご寄付 ¥7,000 / 1名 / 1泊)",
       prasadam_label: "滞年中、全員毎日お寺のプラサーダム（お食事）を希望されますか？",
