@@ -312,6 +312,9 @@ export default function AdminDashboard({ role, onLogout }) {
 
   var isSuperAdmin = role === "superadmin";
   var selected = bookings.find(function(b) { return b.id === selectedId; });
+  var requestBeingEdited = requestEditId
+    ? bookings.find(function(b) { return b.id === requestEditId; })
+    : null;
 
   async function loadData() {
     setLoading(true);
@@ -533,7 +536,17 @@ export default function AdminDashboard({ role, onLogout }) {
         setSelectedId(requestEditId);
         setRequestEditId(null);
         setView("detail");
-        showToast("Booking request updated.");
+        if (updatedBooking.status === "approved") {
+          try {
+            await sendApprovalEmail(updatedBooking);
+            showToast(`Booking updated. Confirmation email sent to ${updatedBooking.guest?.email}.`);
+          } catch (emailError) {
+            console.error("Updated booking confirmation email failed:", emailError);
+            showToast(`Booking updated, but the confirmation email could not be sent: ${emailError.message}`, "error");
+          }
+        } else {
+          showToast("Booking request updated.");
+        }
       } else {
         const manualBooking = {
           ...details,
@@ -926,6 +939,11 @@ export default function AdminDashboard({ role, onLogout }) {
               )}
               {selected.status === "approved" && (
                 <>
+                  {!selected.isManual && (
+                    <button className="btn-action" onClick={() => handleEditRequestedBooking(selected)}>
+                      ✏️ Edit Approved Booking
+                    </button>
+                  )}
                   <button className="btn-approve" style={{ background: "#1a4a8a" }} onClick={() => handleCheckin(selected.id)}>🛎️ Check In</button>
                   <button className="btn-action" onClick={() => handleNoShow(selected.id)}>⚠️ No Show</button>
                 </>
@@ -1145,11 +1163,15 @@ export default function AdminDashboard({ role, onLogout }) {
         {!loading && view === "manual" && (isSuperAdmin || requestEditId) && (
           <div>
             <h2 style={{ fontSize: 22, fontWeight: 600, marginBottom: 6 }}>
-              {requestEditId ? "Edit Booking Request" : manualEditId ? "Edit Manual Booking" : "Manual Override Entry"}
+              {requestEditId
+                ? requestBeingEdited?.status === "approved" ? "Edit Approved Booking" : "Edit Booking Request"
+                : manualEditId ? "Edit Manual Booking" : "Manual Override Entry"}
             </h2>
             <p style={{ fontSize: 14, color: "#9a7a4a", marginBottom: 20 }}>
               {requestEditId
-                ? `Update the details for customer request ${requestEditId}. Its status will remain unchanged.`
+                ? requestBeingEdited?.status === "approved"
+                  ? `Update booking ${requestEditId}. An updated confirmation email will be sent after saving.`
+                  : `Update the details for customer request ${requestEditId}. Its status will remain unchanged.`
                 : manualEditId
                   ? `Update the details for booking ${manualEditId}.`
                   : "Manually overwrite grid dates. Pushes straight to Firestore."}
@@ -1201,6 +1223,7 @@ export default function AdminDashboard({ role, onLogout }) {
                     className="btn-action"
                     onClick={() => {
                       setManualEditId(null);
+                      setRequestEditId(null);
                       setView("detail");
                     }}
                   >

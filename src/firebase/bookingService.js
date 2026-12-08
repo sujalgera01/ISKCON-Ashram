@@ -86,8 +86,8 @@ export async function updateRequestedBooking(id, changes, editedBy) {
     }
 
     const booking = snapshot.data();
-    if (!["pending", "waiting"].includes(booking.status)) {
-      throw new Error("Only pending or waiting bookings can be edited.");
+    if (!["pending", "waiting", "approved"].includes(booking.status)) {
+      throw new Error("Only pending, waiting, or approved bookings can be edited.");
     }
 
     const updatedBooking = {
