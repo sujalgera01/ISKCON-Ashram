@@ -216,16 +216,50 @@ function OccupancyCalendar({ bookings, blockedDates }) {
     return d.toISOString().split("T")[0];
   });
 
-  function getStatus(date, roomId) {
-    if (blockedDates.includes(date)) return "blocked";
-    
-    var occupied = bookings.some(function(b) {
-      return b.stay && b.stay.checkin <= date && b.stay.checkout > date &&
-        (b.status === "approved" || b.status === "checkedin") &&
-        b.stay[roomId + "_checked"] === true;
-    });
+  function getRoomOccupancy(date, roomId) {
+    if (blockedDates.includes(date)) return { status: "blocked", occupants: 0 };
 
-    return occupied ? "occupied" : "free";
+    var occupants = bookings.reduce(function(total, booking) {
+      if (
+        !booking.stay ||
+        booking.stay.checkin > date ||
+        booking.stay.checkout <= date ||
+        !["approved", "checkedin"].includes(booking.status) ||
+        booking.stay[roomId + "_checked"] !== true
+      ) {
+        return total;
+      }
+
+      var guestCount = parseInt(booking.stay.guestsCount, 10) || 1;
+      var selectedRooms = ["room1", "room2"].filter(function(id) {
+        return booking.stay[id + "_checked"] === true;
+      });
+      var party = [booking.guest, ...(Array.isArray(booking.coGuests) ? booking.coGuests : [])];
+      var hasCompleteGenderDetails = party.length === guestCount &&
+        party.every(function(person) {
+          return person.gender === "female" || person.gender === "male";
+        });
+
+      if (hasCompleteGenderDetails) {
+        var roomGender = roomId === "room1" ? "female" : "male";
+        return total + party.filter(function(person) {
+          return person.gender === roomGender;
+        }).length;
+      }
+
+      if (selectedRooms.length === 1) return total + guestCount;
+
+      var roomIndex = selectedRooms.indexOf(roomId);
+      var baseOccupants = Math.floor(guestCount / selectedRooms.length);
+      var extraOccupants = guestCount % selectedRooms.length;
+      return total + baseOccupants + (roomIndex < extraOccupants ? 1 : 0);
+    }, 0);
+
+    var cappedOccupants = Math.min(occupants, 2);
+    return {
+      status: cappedOccupants > 0 ? "occupied" : "free",
+      occupants: cappedOccupants,
+    };
   }
 
   var colors = { free: "#d1d5db", occupied: "#ef4444", blocked: "#57534e" };
@@ -271,24 +305,43 @@ function OccupancyCalendar({ bookings, blockedDates }) {
                     {date}{isToday ? " ← today" : ""}
                   </td>
                   {rooms.map(function(room) {
-                    var st = getStatus(date, room.id);
+                    var occupancy = getRoomOccupancy(date, room.id);
+                    var occupiedBeds = occupancy.status === "blocked" ? 2 : occupancy.occupants;
+                    var occupancyLabel = occupancy.status === "blocked"
+                      ? "Blocked"
+                      : `${occupancy.occupants} of 2 beds occupied, ${2 - occupancy.occupants} free`;
                     return (
                       <td key={room.id} style={{ padding: "5px 10px", borderBottom: "0.5px solid #f0e8d8", textAlign: "center" }}>
                         <span
                           role="img"
-                          aria-label={`${date}, ${room.label}, ${labels[st]}`}
-                          title={`${date} · ${room.label} · ${labels[st]}`}
+                          aria-label={`${date}, ${room.label}, ${occupancyLabel}`}
+                          title={`${date} · ${room.label} · ${occupancyLabel}`}
                           style={{
-                            display: "inline-block",
-                            width: 24,
-                            height: 24,
-                            boxSizing: "border-box",
-                            background: colors[st],
-                            border: "1px solid #b8b0a5",
-                            borderRadius: 5,
-                            boxShadow: st === "occupied" ? "inset 0 0 0 2px rgba(255,255,255,0.18)" : "0 1px 2px rgba(0,0,0,0.08)",
+                            display: "inline-flex",
+                            alignItems: "center",
+                            justifyContent: "center",
+                            gap: 4,
                           }}
-                        />
+                        >
+                          {[0, 1].map(function(bedIndex) {
+                            var isOccupied = occupancy.status === "blocked" || bedIndex < occupiedBeds;
+                            return (
+                              <span
+                                key={bedIndex}
+                                style={{
+                                  display: "inline-block",
+                                  width: 12,
+                                  height: 12,
+                                  boxSizing: "border-box",
+                                  background: isOccupied ? colors[occupancy.status === "blocked" ? "blocked" : "occupied"] : colors.free,
+                                  border: "1px solid #b8b0a5",
+                                  borderRadius: 3,
+                                  boxShadow: "0 1px 2px rgba(0,0,0,0.08)",
+                                }}
+                              />
+                            );
+                          })}
+                        </span>
                       </td>
                     );
                   })}
