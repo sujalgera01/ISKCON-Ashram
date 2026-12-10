@@ -7,7 +7,7 @@ import {
 } from "../firebase/bookingService";
 import { getBlockedDates, addBlockedDate, removeBlockedDate } from "../firebase/availabilityService";
 import { sendApprovalEmail, sendRejectionEmail } from "../firebase/emailService";
-import { doc, setDoc, getDocs, collection, deleteDoc } from "firebase/firestore";
+import { doc, setDoc, getDocs, collection, deleteDoc, onSnapshot } from "firebase/firestore";
 import { auth, db } from "../firebase/config";
 import { generateBookingPDF } from "../firebase/pdfService";
 
@@ -413,7 +413,42 @@ export default function AdminDashboard({ role, onLogout }) {
     setLoading(false);
   }
 
-  useEffect(function() { loadData(); }, []);
+  useEffect(function() {
+    var active = true;
+    var unsubscribeBookings;
+
+    loadData().then(function() {
+      if (!active) return;
+
+      unsubscribeBookings = onSnapshot(
+        collection(db, "bookings"),
+        function(snapshot) {
+          var data = snapshot.docs
+            .map(function(bookingDoc) {
+              return Object.assign({ id: bookingDoc.id }, bookingDoc.data());
+            })
+            .filter(function(booking) {
+              return booking.id !== "ISK-AN8HJ1";
+            });
+          data.sort(function(x, y) {
+            const xCreatedAt = x.createdAt?.toMillis?.() ?? Date.parse(x.submittedAt || "");
+            const yCreatedAt = y.createdAt?.toMillis?.() ?? Date.parse(y.submittedAt || "");
+            return (Number.isNaN(xCreatedAt) ? 0 : xCreatedAt) - (Number.isNaN(yCreatedAt) ? 0 : yCreatedAt);
+          });
+          setBookings(data);
+        },
+        function(error) {
+          console.error("Live booking sync failed:", error);
+          showToast(`Live booking sync failed: ${error.message}`, "error");
+        }
+      );
+    });
+
+    return function() {
+      active = false;
+      if (unsubscribeBookings) unsubscribeBookings();
+    };
+  }, []);
   useEffect(function() {
     setPaymentAmount("");
     setPaymentMethod("cash");
