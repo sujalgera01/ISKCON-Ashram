@@ -136,10 +136,10 @@ export default function ContactPage({ lang = "en", onBack }) {
               <div>
                 <strong>{isEn ? "Email:" : "メール:"}</strong>{" "}
                 <a 
-                  href="mailto:iskcon.new.gaya.japan@gmail.com" 
+                  href="mailto:iskcontokyobookings@gmail.com"
                   style={{ color: SAFFRON, textDecoration: "none" }}
                 >
-                  iskcon.new.gaya.japan@gmail.com
+                  iskcontokyobookings@gmail.com
                 </a>
               </div>
               <div>

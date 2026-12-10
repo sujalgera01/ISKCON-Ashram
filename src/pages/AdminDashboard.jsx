@@ -228,8 +228,12 @@ function OccupancyCalendar({ bookings, blockedDates }) {
     return occupied ? "occupied" : "free";
   }
 
-  var colors = { free: "#d4f0d4", occupied: "#f0c0c0", blocked: "#e0e0e0" };
+  var colors = { free: "#d1d5db", occupied: "#ef4444", blocked: "#57534e" };
   var labels = { free: "Free", occupied: "Occupied", blocked: "Blocked" };
+  var rooms = [
+    { id: "room1", label: "R1 — Mataji Ashram (201)" },
+    { id: "room2", label: "R2 — Prabhuji Ashram (202)" },
+  ];
   var todayStr = today.toISOString().split("T")[0];
 
   return (
@@ -238,7 +242,7 @@ function OccupancyCalendar({ bookings, blockedDates }) {
         {["free", "occupied", "blocked"].map(function(k) {
           return (
             <div key={k} style={{ display: "flex", alignItems: "center", gap: 6 }}>
-              <div style={{ width: 14, height: 14, borderRadius: 3, background: colors[k] }} />
+              <div style={{ width: 16, height: 16, borderRadius: 4, background: colors[k], border: "1px solid #c8c0b5" }} />
               <span style={{ color: "#7a5c3a" }}>{labels[k]}</span>
             </div>
           );
@@ -248,8 +252,13 @@ function OccupancyCalendar({ bookings, blockedDates }) {
         <table style={{ borderCollapse: "collapse", width: "100%", fontSize: 12 }}>
           <thead>
             <tr>
-              {["Date", "R1 — Mataji Ashram (201)", "R2 — Prabhuji Ashram (202)"].map(function(h) {
-                return <th key={h} style={{ padding: "6px 10px", color: "#7a5c3a", textAlign: "left", fontWeight: 500 }}>{h}</th>;
+              <th style={{ padding: "6px 10px", color: "#7a5c3a", textAlign: "left", fontWeight: 500 }}>Date</th>
+              {rooms.map(function(room) {
+                return (
+                  <th key={room.id} style={{ padding: "6px 10px", color: "#7a5c3a", textAlign: "center", fontWeight: 500 }}>
+                    {room.label}<br /><span style={{ fontSize: 10, fontWeight: 400 }}>2 beds</span>
+                  </th>
+                );
               })}
             </tr>
           </thead>
@@ -261,11 +270,25 @@ function OccupancyCalendar({ bookings, blockedDates }) {
                   <td style={{ padding: "5px 10px", borderBottom: "0.5px solid #f0e8d8", fontWeight: isToday ? 600 : 400, color: isToday ? SAFFRON : DEEP }}>
                     {date}{isToday ? " ← today" : ""}
                   </td>
-                  {["room1", "room2"].map(id => {
-                    var st = getStatus(date, id);
+                  {rooms.map(function(room) {
+                    var st = getStatus(date, room.id);
                     return (
-                      <td key={id} style={{ padding: "5px 10px", borderBottom: "0.5px solid #f0e8d8" }}>
-                        <span style={{ background: colors[st], borderRadius: 4, padding: "2px 8px", fontSize: 11 }}>{labels[st]}</span>
+                      <td key={room.id} style={{ padding: "5px 10px", borderBottom: "0.5px solid #f0e8d8", textAlign: "center" }}>
+                        <span
+                          role="img"
+                          aria-label={`${date}, ${room.label}, ${labels[st]}`}
+                          title={`${date} · ${room.label} · ${labels[st]}`}
+                          style={{
+                            display: "inline-block",
+                            width: 24,
+                            height: 24,
+                            boxSizing: "border-box",
+                            background: colors[st],
+                            border: "1px solid #b8b0a5",
+                            borderRadius: 5,
+                            boxShadow: st === "occupied" ? "inset 0 0 0 2px rgba(255,255,255,0.18)" : "0 1px 2px rgba(0,0,0,0.08)",
+                          }}
+                        />
                       </td>
                     );
                   })}
