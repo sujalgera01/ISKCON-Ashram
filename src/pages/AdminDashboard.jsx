@@ -234,6 +234,8 @@ function OccupancyCalendar({ bookings, blockedDates }) {
       var selectedRooms = ["room1", "room2"].filter(function(id) {
         return booking.stay[id + "_checked"] === true;
       });
+      if (selectedRooms.length === 1) return total + guestCount;
+
       var party = [booking.guest, ...(Array.isArray(booking.coGuests) ? booking.coGuests : [])];
       var hasCompleteGenderDetails = party.length === guestCount &&
         party.every(function(person) {
@@ -246,8 +248,6 @@ function OccupancyCalendar({ bookings, blockedDates }) {
           return person.gender === roomGender;
         }).length;
       }
-
-      if (selectedRooms.length === 1) return total + guestCount;
 
       var roomIndex = selectedRooms.indexOf(roomId);
       var baseOccupants = Math.floor(guestCount / selectedRooms.length);
