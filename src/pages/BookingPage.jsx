@@ -5,10 +5,22 @@ import { getAllBookings, cancelBookingPublic } from "../firebase/bookingService"
 import { getBlockedDates } from "../firebase/availabilityService";
 import { sendPendingEmail } from "../firebase/emailService";
 import ContactPage from "../components/ContactPage";
+import {
+  getCountries,
+  getCountryCallingCode,
+  isValidPhoneNumber,
+  parsePhoneNumberFromString,
+} from "libphonenumber-js";
 
 const SAFFRON = "#C4581A";
 const GOLD = "#D4A017";
 const DEEP = "#1a0a00";
+const PHONE_COUNTRIES = getCountries()
+  .map(country => ({
+    country,
+    callingCode: `+${getCountryCallingCode(country)}`,
+  }))
+  .sort((a, b) => a.country.localeCompare(b.country));
 
 // Sanitization & Validation Helper Functions
 function sanitizeName(val) {
@@ -16,7 +28,7 @@ function sanitizeName(val) {
 }
 
 function sanitizePhone(val) {
-  return val.replace(/\D/g, "").slice(0, 10);
+  return val.replace(/\D/g, "").slice(0, 15);
 }
 
 function sanitizeEmail(val) {
@@ -59,7 +71,7 @@ const translations = {
     guest: {
       title: "Guest Information", extra_title: "Additional Guest Details",
       full_name: "Primary Contact Full Name", age: "Age", gender: "Gender",
-      gender_opts: [{ value: "female", label: "Female" }, { value: "male", label: "Male" }], phone: "Phone Number (10 Digits)", email: "Email Address",
+      gender_opts: [{ value: "female", label: "Female" }, { value: "male", label: "Male" }], phone: "Phone Number", phone_country_code: "Country code", phone_invalid: "Enter a valid phone number for the selected country.", email: "Email Address",
       gender_room_error: "Room selection must match the guests’ genders: women stay in Mataji Ashram and men in Prabhuji Ashram. Select both rooms for a mixed-gender party; each room accommodates up to two guests.",
       country: "Country", city: "City", address: "Full Address", id_proof: "Passport / ID Document Number",
       id_file_label: "Upload Photo of Passport / ID Card",
@@ -115,7 +127,7 @@ const translations = {
     },
     guest: {
       title: "ゲスト情報", extra_title: "同伴者様の情報", full_name: "代表者氏名", age: "年齢", gender: "性別",
-      gender_opts: [{ value: "female", label: "女性" }, { value: "male", label: "男性" }], phone: "電話番号 (10桁)", email: "メールアドレス",
+      gender_opts: [{ value: "female", label: "女性" }, { value: "male", label: "男性" }], phone: "電話番号", phone_country_code: "国番号", phone_invalid: "選択した国の有効な電話番号を入力してください。", email: "メールアドレス",
       gender_room_error: "部屋の選択は宿泊者の性別に合わせてください。女性はマタジ・アシュラム、男性はプラブジ・アシュラムに宿泊します。男女混合の場合は両方の部屋を選択してください。各部屋の定員は2名です。",
       country: "国", city: "市区町村", address: "住所", id_proof: "パスポート / 身分証明書番号",
       id_file_label: "パスポート / 身分証明書の写真をアップロード",
@@ -178,6 +190,13 @@ function genRef() {
 export default function BookingPage() {
   const [lang, setLang] = useState("en");
   const t = translations[lang];
+  const phoneCountryNames = new Intl.DisplayNames([lang], { type: "region" });
+  const phoneCountries = [...PHONE_COUNTRIES].sort((a, b) =>
+    (phoneCountryNames.of(a.country) || a.country).localeCompare(
+      phoneCountryNames.of(b.country) || b.country,
+      lang
+    )
+  );
   const [step, setStep] = useState(0);
   const [showCancelModal, setShowCancelModal] = useState(false);
   const [submitted, setSubmitted] = useState(false);
@@ -202,6 +221,7 @@ export default function BookingPage() {
     checkin: "", checkin_time: "15:00", checkout: "", checkout_time: "11:00", 
     guestsCount: "1", room1_checked: false, room2_checked: false
   });
+  const [phoneCountry, setPhoneCountry] = useState("IN");
   
   const [guest, setGuest] = useState({
     full_name: "", age: "", gender: "", phone: "", email: "",
@@ -418,8 +438,8 @@ export default function BookingPage() {
       if (!guest.full_name || guest.full_name.trim().length < 2) {
         e.full_name = "Please enter a valid full name.";
       }
-      if (!guest.phone || guest.phone.length !== 10) {
-        e.phone = "Phone number must be exactly 10 digits.";
+      if (!guest.phone || !isValidPhoneNumber(guest.phone, phoneCountry)) {
+        e.phone = t.guest.phone_invalid;
       }
       const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
       if (!guest.email || !emailRegex.test(guest.email)) {
@@ -505,10 +525,22 @@ export default function BookingPage() {
     if (validateStep(3)) {
       try {
         const isWaiting = isEntireAshramFull(stay.checkin, stay.checkout);
+        const parsedPhone = parsePhoneNumberFromString(guest.phone, phoneCountry);
+        if (!parsedPhone || !parsedPhone.isValid()) {
+          setErrors(previous => ({ ...previous, phone: t.guest.phone_invalid }));
+          return;
+        }
+        const selectedPhoneCountry = PHONE_COUNTRIES.find(item => item.country === phoneCountry);
         const bookingPayload = {
           id: bookingRef,
           stay: stay,
-          guest: guest,
+          guest: {
+            ...guest,
+            phone: parsedPhone.number,
+            phoneCountry,
+            phoneCountryCode: selectedPhoneCountry.callingCode,
+            phoneCountryName: phoneCountryNames.of(phoneCountry) || phoneCountry,
+          },
           coGuests: coGuests,
           purpose: purpose,
           nights: nights,
@@ -875,14 +907,30 @@ export default function BookingPage() {
                 )}
                 <div className="field">
                   <label>{t.guest.phone} *</label>
-                  <input 
-                    type="tel" 
-                    maxLength={10}
-                    className={errors.phone ? "err" : ""} 
-                    value={guest.phone} 
-                    onChange={e => handlePrimaryGuestInput("phone", e.target.value)} 
-                    placeholder="1234567890"
-                  />
+                  <div style={{ display: "flex", gap: 8 }}>
+                    <select
+                      aria-label={t.guest.phone_country_code}
+                      value={phoneCountry}
+                      onChange={e => setPhoneCountry(e.target.value)}
+                      style={{ width: "48%", minWidth: 120 }}
+                    >
+                      {phoneCountries.map(country => (
+                        <option key={country.country} value={country.country}>
+                          {phoneCountryNames.of(country.country) || country.country} ({country.callingCode})
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      type="tel"
+                      inputMode="tel"
+                      maxLength={20}
+                      className={errors.phone ? "err" : ""}
+                      value={guest.phone}
+                      onChange={e => handlePrimaryGuestInput("phone", e.target.value)}
+                      placeholder="1234567890"
+                      style={{ flex: 1, minWidth: 0 }}
+                    />
+                  </div>
                   {errors.phone && <div className="err-msg">{errors.phone}</div>}
                 </div>
                 <div className="field">
@@ -1122,7 +1170,7 @@ export default function BookingPage() {
             <div className="review-section">
               <div style={{fontWeight:600, fontSize:15, marginBottom:10, color:"#7a5c3a"}}>{t.review.guest_details}</div>
               <div className="review-row"><span>{t.guest.full_name}:</span><strong>{guest.full_name}</strong></div>
-              <div className="review-row"><span>Phone Number:</span><strong>+91 {guest.phone}</strong></div>
+              <div className="review-row"><span>Phone Number:</span><strong>{parsePhoneNumberFromString(guest.phone, phoneCountry)?.formatInternational() || guest.phone}</strong></div>
               <div className="review-row"><span>Email Address:</span><strong>{guest.email}</strong></div>
               <div className="review-row"><span>Passport / ID Document:</span><strong>{guest.id_number} (✓ {guest.id_filename})</strong></div>
             </div>

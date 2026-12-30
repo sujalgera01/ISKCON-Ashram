@@ -190,6 +190,12 @@ export function generateBookingPDF(booking) {
   addRow("Name", booking.guest?.full_name);
   addRow("Email", booking.guest?.email);
   addRow("Phone", booking.guest?.phone);
+  if (booking.guest?.phoneCountryCode) {
+    addRow(
+      "Phone country code",
+      `${booking.guest.phoneCountryName || booking.guest.phoneCountry || "Country"} (${booking.guest.phoneCountryCode})`
+    );
+  }
   addRow("Gender", formatGender(booking.guest?.gender));
 
   if (booking.coGuests?.length) {
